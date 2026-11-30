@@ -4,7 +4,7 @@ import {
 } from 'react';
 import { Settings, X, Send } from 'lucide-react';
 import { useJarvisVoice } from './useJarvisVoice';
-import CosmicHorizon from "./CosmicHorizon";
+import NeuralEnergyCore from "./NeuralEnergyCore";
 import AuthGate from './AuthGate';
 import './App.css';
 
@@ -176,7 +176,7 @@ function JarvisAssistant({ email, logout }) {
             if (status === 'off') start();
           }}
         >
-          <CosmicHorizon mode={mode} />
+          <NeuralEnergyCore mode={mode} />
         </button>
 
         <span className="sr-only" role="status">

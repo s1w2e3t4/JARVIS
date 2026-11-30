@@ -53,3 +53,20 @@
   height: 100%;
   display: block;
 }
+/* Neural Energy Sphere */
+
+.core-trigger {
+  width: min(85vw, 65vh, 540px) !important;
+  height: min(85vw, 65vh, 540px) !important;
+  aspect-ratio: 1 / 1 !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+}
+
+.core-trigger canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
