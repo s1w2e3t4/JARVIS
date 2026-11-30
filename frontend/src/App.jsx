@@ -1,14 +1,19 @@
 
 import {
   useState, useCallback, useRef, useEffect
-} from 'react';
-import { Settings, X, Send } from 'lucide-react';
-import { useJarvisVoice } from './useJarvisVoice';
-import NeuralEnergyCore from "./NeuralEnergyCore";
-import AuthGate from './AuthGate';
-import './App.css';
+} from "react";
 
-const API_URL = 'http://127.0.0.1:8000';
+import {
+  Settings, X, Send, ArrowLeft
+} from "lucide-react";
+
+import { useJarvisVoice } from "./useJarvisVoice";
+import NeuralEnergyCore from "./NeuralEnergyCore";
+import SettingsWorkspace from "./SettingsWorkspace";
+import AuthGate from "./AuthGate";
+import "./App.css";
+
+const API_URL = "http://127.0.0.1:8000";
 
 export default function App() {
   return (
@@ -26,11 +31,11 @@ export default function App() {
 
 function JarvisAssistant({ email, logout }) {
   const [messages, setMessages] = useState([]);
-  const [input, setInput] = useState('');
+  const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [muted, setMuted] = useState(false);
-  const [panel, setPanel] = useState('');
-  const [problem, setProblem] = useState('');
+  const [panel, setPanel] = useState("");
+  const [problem, setProblem] = useState("");
   const [loggingOut, setLoggingOut] = useState(false);
 
   const busy = useRef(false);
@@ -43,18 +48,18 @@ function JarvisAssistant({ email, logout }) {
 
     busy.current = true;
     setLoading(true);
-    setProblem('');
+    setProblem("");
 
     setMessages(p => [
       ...p,
-      { role: 'user', content: text }
+      { role: "user", content: text }
     ]);
 
     try {
       const response = await fetch(`${API_URL}/chat`, {
-        method: 'POST',
+        method: "POST",
         headers: {
-          'Content-Type': 'application/json'
+          "Content-Type": "application/json"
         },
         body: JSON.stringify({ message: text })
       });
@@ -66,11 +71,11 @@ function JarvisAssistant({ email, logout }) {
       const data = await response.json();
 
       const reply =
-        data.reply || 'I could not generate a response.';
+        data.reply || "I could not generate a response.";
 
       setMessages(p => [
         ...p,
-        { role: 'assistant', content: reply }
+        { role: "assistant", content: reply }
       ]);
 
       return reply;
@@ -79,6 +84,7 @@ function JarvisAssistant({ email, logout }) {
       setProblem(
         `Backend unavailable: ${e.message}. Check that FastAPI is running.`
       );
+
       return null;
 
     } finally {
@@ -87,18 +93,19 @@ function JarvisAssistant({ email, logout }) {
     }
   }, []);
 
-  const { status, error, start, stop, speak } =
-    useJarvisVoice(send, muted);
+  const {
+    status, error, start, stop, speak
+  } = useJarvisVoice(send, muted);
 
   const mode =
-  status === 'speaking' ? 'speaking' :
-  loading || status === 'thinking' ? 'thinking' :
-  status === 'active' ? 'listening' :
-  'idle';
+    status === "speaking" ? "speaking" :
+    loading || status === "thinking" ? "thinking" :
+    status === "active" ? "listening" :
+    "idle";
 
   useEffect(() => {
     end.current?.scrollIntoView({
-      block: 'nearest'
+      block: "nearest"
     });
   }, [messages, panel]);
 
@@ -106,13 +113,15 @@ function JarvisAssistant({ email, logout }) {
     if (!panel) return;
 
     const close = e => {
-      if (e.key === 'Escape') setPanel('');
+      if (e.key === "Escape") {
+        setPanel("");
+      }
     };
 
-    window.addEventListener('keydown', close);
+    window.addEventListener("keydown", close);
 
     return () =>
-      window.removeEventListener('keydown', close);
+      window.removeEventListener("keydown", close);
   }, [panel]);
 
   async function submit(e) {
@@ -121,25 +130,27 @@ function JarvisAssistant({ email, logout }) {
     if (loading || !input.trim()) return;
 
     const text = input;
-    setInput('');
+    setInput("");
 
     const reply = await send(text);
 
-    if (reply && !muted && status !== 'off') {
+    if (reply && !muted && status !== "off") {
       await speak(reply);
     }
   }
 
   async function handleLogout() {
     setLoggingOut(true);
-    setProblem('');
+    setProblem("");
 
     try {
       stop();
       window.speechSynthesis?.cancel();
       await logout();
     } catch {
-      setProblem('Unable to log out. Please try again.');
+      setProblem(
+        "Unable to log out. Please try again."
+      );
     } finally {
       setLoggingOut(false);
     }
@@ -157,7 +168,7 @@ function JarvisAssistant({ email, logout }) {
           className="icon-button"
           aria-label="Settings"
           onClick={() =>
-            setPanel(p => p ? '' : 'settings')
+            setPanel(p => p ? "" : "settings")
           }
         >
           <Settings size={20} />
@@ -168,12 +179,12 @@ function JarvisAssistant({ email, logout }) {
         <button
           className="core-trigger"
           aria-label={
-            status === 'off'
-              ? 'Activate hands-free voice'
-              : 'JARVIS neural core'
+            status === "off"
+              ? "Activate hands-free voice"
+              : "JARVIS neural core"
           }
           onClick={() => {
-            if (status === 'off') start();
+            if (status === "off") start();
           }}
         >
           <NeuralEnergyCore mode={mode} />
@@ -187,161 +198,111 @@ function JarvisAssistant({ email, logout }) {
           <div className="context-help" role="alert">
             {problem || error}
 
-            <button onClick={() => setPanel('help')}>
+            <button onClick={() => setPanel("help")}>
               Help
             </button>
           </div>
         )}
       </section>
 
-      {panel && (
+      {(panel === "settings" || panel === "help") && (
+        <SettingsWorkspace
+          email={email}
+          status={status}
+          muted={muted}
+          loggingOut={loggingOut}
+          initialPage={
+            panel === "help" ? "Help" : "Account"
+          }
+          onToggleVoice={() =>
+            status === "off" ? start() : stop()
+          }
+          onToggleMuted={() =>
+            setMuted(v => !v)
+          }
+          onLogout={handleLogout}
+          onClose={() => setPanel("")}
+          onOpenChat={() => setPanel("chat")}
+        />
+      )}
+
+      {panel === "chat" && (
         <aside
-          className="settings-panel"
-          aria-label={panel}
+          className="settings-panel conversation-panel"
+          aria-label="Conversation"
         >
           <div className="panel-heading">
-            <h2>
-              {panel === 'settings' ? 'Settings' :
-               panel === 'chat' ? 'Conversation' :
-               panel === 'account' ? 'Account' :
-               'Help'}
-            </h2>
+
+            <button
+              className="icon-button"
+              aria-label="Back to settings"
+              onClick={() => setPanel("settings")}
+            >
+              <ArrowLeft size={19} />
+            </button>
+
+            <h2>Conversation</h2>
 
             <button
               className="icon-button"
               aria-label="Close"
-              onClick={() => setPanel('')}
+              onClick={() => setPanel("")}
             >
               <X size={19} />
             </button>
           </div>
 
-          {panel === 'settings' && (
-            <div className="menu">
+          <div className="chat-history">
 
-              <button onClick={() => setPanel('account')}>
-                Account <span>›</span>
-              </button>
+            {messages.length === 0 && (
+              <p>No messages yet.</p>
+            )}
 
-              <button onClick={() =>
-                status === 'off' ? start() : stop()
-              }>
-                Hands-free voice
-                <span>
-                  {status === 'off' ? 'Off' : 'On'}
-                </span>
-              </button>
-
-              <button onClick={() => setMuted(v => !v)}>
-                Voice output
-                <span>{muted ? 'Muted' : 'On'}</span>
-              </button>
-
-              <button onClick={() => setPanel('chat')}>
-                Conversation & text input <span>›</span>
-              </button>
-
-              <button onClick={() => setPanel('help')}>
-                Help & commands <span>›</span>
-              </button>
-
-            </div>
-          )}
-
-          {panel === 'account' && (
-            <div className="menu">
-
-              <p>Signed in as</p>
-
-              <strong style={{ overflowWrap: 'anywhere' }}>
-                {email}
-              </strong>
-
-              <button
-                disabled={loggingOut}
-                onClick={handleLogout}
+            {messages.map((m, i) => (
+              <div
+                className={`chat-message ${m.role}`}
+                key={i}
               >
-                {loggingOut ? 'Signing out...' : 'Sign out'}
-              </button>
-
-              <button onClick={() => setPanel('settings')}>
-                Back to settings
-              </button>
-
-            </div>
-          )}
-
-          {panel === 'help' && (
-            <div className="menu">
-              <p>
-                Click the neural sphere once to activate
-                voice and allow microphone access.
-                Say “Hey Jarvis”, then speak naturally.
-                Say “go to sleep” to return to standby.
-              </p>
-
-              <p>
-                Voice recognition works best in a
-                supported browser such as Chrome.
-                You can turn off the microphone in Settings.
-              </p>
-
-              <button onClick={() => setPanel('settings')}>
-                Back
-              </button>
-            </div>
-          )}
-
-          {panel === 'chat' && (
-            <>
-              <div className="chat-history">
-                {messages.length === 0 && (
-                  <p>No messages yet.</p>
-                )}
-
-                {messages.map((m, i) => (
-                  <div
-                    className={`chat-message ${m.role}`}
-                    key={i}
-                  >
-                    <small>
-                      {m.role === 'user' ? 'You' : 'JARVIS'}
-                    </small>
-                    <p>{m.content}</p>
-                  </div>
-                ))}
-
-                <div ref={end} />
+                <small>
+                  {m.role === "user" ? "You" : "JARVIS"}
+                </small>
+                <p>{m.content}</p>
               </div>
+            ))}
 
-              <form
-                className="chat-form"
-                onSubmit={submit}
-              >
-                <input
-                  aria-label="Message"
-                  value={input}
-                  onChange={e => setInput(e.target.value)}
-                  placeholder="Message JARVIS"
-                />
+            {loading && (
+              <p>JARVIS is thinking...</p>
+            )}
 
-                <button
-                  aria-label="Send"
-                  disabled={loading || !input.trim()}
-                >
-                  <Send size={18} />
-                </button>
-              </form>
+            <div ref={end} />
+          </div>
 
-              <button
-                className="clear-chat"
-                disabled={loading}
-                onClick={() => setMessages([])}
-              >
-                Clear visible history
-              </button>
-            </>
-          )}
+          <form
+            className="chat-form"
+            onSubmit={submit}
+          >
+            <input
+              aria-label="Message"
+              value={input}
+              onChange={e => setInput(e.target.value)}
+              placeholder="Message JARVIS"
+            />
+
+            <button
+              aria-label="Send"
+              disabled={loading || !input.trim()}
+            >
+              <Send size={18} />
+            </button>
+          </form>
+
+          <button
+            className="clear-chat"
+            disabled={loading}
+            onClick={() => setMessages([])}
+          >
+            Clear visible history
+          </button>
         </aside>
       )}
     </main>
