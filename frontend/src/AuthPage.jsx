@@ -1,18 +1,26 @@
-
 import { useState } from 'react';
-import { ArrowRight, Eye, EyeOff } from 'lucide-react';
+import { ArrowRight, Eye, EyeOff, Lock } from 'lucide-react';
 import NeuralCore from './NeuralCore';
 import './AuthPage.css';
 
-export default function AuthPage({ onAuthenticated }) {
+export default function AuthPage({
+  onAuthenticated,
+  existingAccount = null,
+  onLogout
+}) {
   const [register, setRegister] = useState(false);
   const [visible, setVisible] = useState(false);
   const [remember, setRemember] = useState(true);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
+  const [assistantName, setAssistantName] = useState('');
+
+  const namingOnly = Boolean(existingAccount);
+  const needsName = register || namingOnly;
 
   async function submit(event) {
     event.preventDefault();
+
     const data = Object.fromEntries(
       new FormData(event.currentTarget)
     );
@@ -21,8 +29,22 @@ export default function AuthPage({ onAuthenticated }) {
     setError('');
 
     try {
+      const endpoint = namingOnly
+        ? 'assistant-name'
+        : register ? 'register' : 'login';
+
+      const payload = namingOnly
+        ? { assistant_name: assistantName.trim() }
+        : {
+            ...data,
+            remember_me: remember,
+            ...(register
+              ? { assistant_name: assistantName.trim() }
+              : {})
+          };
+
       const response = await fetch(
-        `/api/account/${register ? 'register' : 'login'}`,
+        `/api/account/${endpoint}`,
         {
           method: 'POST',
           credentials: 'same-origin',
@@ -30,10 +52,7 @@ export default function AuthPage({ onAuthenticated }) {
             'Content-Type': 'application/json',
             'X-Jarvis-Account': '1'
           },
-          body: JSON.stringify({
-            ...data,
-            remember_me: remember
-          })
+          body: JSON.stringify(payload)
         }
       );
 
@@ -43,11 +62,12 @@ export default function AuthPage({ onAuthenticated }) {
         throw new Error(
           typeof result.detail === 'string'
             ? result.detail
-            : 'Please check your credentials.'
+            : 'Please check your details.'
         );
       }
 
-      onAuthenticated(result.email);
+      onAuthenticated(result);
+
     } catch (err) {
       setError(
         err instanceof TypeError
@@ -59,9 +79,24 @@ export default function AuthPage({ onAuthenticated }) {
     }
   }
 
+  async function leaveAccount() {
+    setPending(true);
+    setError('');
+
+    try {
+      await onLogout();
+    } catch {
+      setError('Unable to sign out. Please try again.');
+    } finally {
+      setPending(false);
+    }
+  }
+
   return (
     <main className="auth-shell">
+
       <section className="auth-brand">
+
         <div className="auth-logo">
           <img src="/jarvis.svg" alt="" />
           <span>JARVIS</span>
@@ -75,7 +110,9 @@ export default function AuthPage({ onAuthenticated }) {
           <span className="auth-eyebrow">
             PERSONAL INTELLIGENCE SYSTEM
           </span>
+
           <h1>Intelligence,<br />made personal.</h1>
+
           <p>
             A more natural way to interact
             with technology.
@@ -87,70 +124,193 @@ export default function AuthPage({ onAuthenticated }) {
 
       <section className="auth-content">
         <div className="auth-form-container">
+
           <span className="auth-eyebrow">
             YOUR WORKSPACE
           </span>
 
           <h2>
-            {register ? 'Create your account.' : 'Welcome back.'}
+            {namingOnly
+              ? 'Meet your intelligence.'
+              : register
+                ? 'Create your account.'
+                : 'Welcome back.'}
           </h2>
 
           <p className="auth-subtitle">
-            {register
-              ? 'Begin your experience with JARVIS.'
-              : 'Sign in to your JARVIS account.'}
+            {namingOnly
+              ? 'Give your personal AI an identity of its own.'
+              : register
+                ? 'Create your own personalized AI experience.'
+                : 'Sign in to your JARVIS account.'}
           </p>
 
           <form onSubmit={submit}>
-            <label htmlFor="auth-email">Email address</label>
-            <input
-              id="auth-email"
-              name="email"
-              type="email"
-              placeholder="you@example.com"
-              autoComplete="username"
-              required
-            />
 
-            <label htmlFor="auth-password">Password</label>
+            {!namingOnly && (
+              <>
+                <label htmlFor="auth-email">
+                  Email address
+                </label>
 
-            <div className="auth-password">
-              <input
-                id="auth-password"
-                name="password"
-                type={visible ? 'text' : 'password'}
-                placeholder="Enter your password"
-                autoComplete={
-                  register ? 'new-password' : 'current-password'
-                }
-                minLength={register ? 15 : undefined}
-                maxLength={128}
-                required
-              />
+                <input
+                  id="auth-email"
+                  name="email"
+                  type="email"
+                  placeholder="you@example.com"
+                  autoComplete="username"
+                  required
+                />
 
-              <button
-                type="button"
-                aria-label={visible ? 'Hide password' : 'Show password'}
-                onClick={() => setVisible(!visible)}
-              >
-                {visible ? <EyeOff size={18} /> : <Eye size={18} />}
-              </button>
-            </div>
+                <label htmlFor="auth-password">
+                  Password
+                </label>
 
-            {register && (
-              <p className="auth-hint">
-                Use at least 15 characters.
-              </p>
+                <div className="auth-password">
+                  <input
+                    id="auth-password"
+                    name="password"
+                    type={visible ? 'text' : 'password'}
+                    placeholder="Enter your password"
+                    autoComplete={
+                      register
+                        ? 'new-password'
+                        : 'current-password'
+                    }
+                    minLength={register ? 15 : undefined}
+                    maxLength={128}
+                    required
+                  />
+
+                  <button
+                    type="button"
+                    aria-label={
+                      visible
+                        ? 'Hide password'
+                        : 'Show password'
+                    }
+                    onClick={() => setVisible(!visible)}
+                  >
+                    {visible
+                      ? <EyeOff size={18} />
+                      : <Eye size={18} />}
+                  </button>
+                </div>
+
+                {register && (
+                  <p className="auth-hint">
+                    Use at least 15 characters.
+                  </p>
+                )}
+              </>
             )}
 
-            <label className="auth-remember">
-              <input
-                type="checkbox"
-                checked={remember}
-                onChange={e => setRemember(e.target.checked)}
-              />
-              Keep me signed in
-            </label>
+            {needsName && (
+              <>
+                <label htmlFor="assistant-name">
+                  Name your AI assistant
+                </label>
+
+                <input
+                  id="assistant-name"
+                  name="assistant_name"
+                  type="text"
+                  placeholder="e.g. Nova, Friday, Jarvis"
+                  value={assistantName}
+                  onChange={e =>
+                    setAssistantName(e.target.value)
+                  }
+                  minLength={2}
+                  maxLength={32}
+                  autoComplete="off"
+                  required
+                />
+
+                <p className="auth-hint">
+                  Use 2–32 characters.
+                  Letters, spaces and hyphens only.
+                </p>
+
+                <div style={{
+                  display: 'flex',
+                  alignItems: 'flex-start',
+                  gap: 10,
+                  padding: 12,
+                  margin: '8px 0 16px',
+                  border: '1px solid rgba(120,150,190,0.18)',
+                  borderRadius: 8,
+                  background: 'rgba(100,140,200,0.05)',
+                  color: '#9aaac0',
+                  fontSize: 12,
+                  lineHeight: 1.6
+                }}>
+                  <Lock
+                    size={16}
+                    style={{
+                      flexShrink: 0,
+                      marginTop: 2
+                    }}
+                  />
+
+                  <span>
+                    Choose carefully. Once confirmed,
+                    your assistant's name can only
+                    be changed through a request
+                    approved by the administrator.
+                  </span>
+                </div>
+
+                {assistantName.trim() && (
+                  <div style={{
+                    textAlign: 'center',
+                    padding: '16px 10px',
+                    marginBottom: 16,
+                    borderRadius: 10,
+                    background: 'rgba(80,130,210,0.05)'
+                  }}>
+                    <div style={{
+                      fontSize: 10,
+                      letterSpacing: 2,
+                      color: '#8294ae',
+                      marginBottom: 10
+                    }}>
+                      YOUR PERSONAL INTELLIGENCE
+                    </div>
+
+                    <div style={{
+                      fontSize: 23,
+                      letterSpacing: 4,
+                      color: '#dce7f8',
+                      overflowWrap: 'anywhere'
+                    }}>
+                      {assistantName.trim().toUpperCase()}
+                    </div>
+
+                    <p style={{
+                      fontSize: 12,
+                      color: '#8294ae',
+                      marginTop: 10
+                    }}>
+                      Hey {assistantName.trim()},
+                      how are you?
+                    </p>
+                  </div>
+                )}
+              </>
+            )}
+
+            {!namingOnly && (
+              <label className="auth-remember">
+                <input
+                  type="checkbox"
+                  checked={remember}
+                  onChange={e =>
+                    setRemember(e.target.checked)
+                  }
+                />
+                Keep me signed in
+              </label>
+            )}
 
             {error && (
               <p className="auth-error" role="alert">
@@ -160,31 +320,55 @@ export default function AuthPage({ onAuthenticated }) {
 
             <button
               className="auth-submit"
+              type="submit"
               disabled={pending}
             >
               {pending
                 ? 'Please wait...'
-                : register ? 'Create account' : 'Sign in'}
+                : namingOnly
+                  ? 'Confirm assistant identity'
+                  : register
+                    ? 'Create account'
+                    : 'Sign in'}
 
               {!pending && <ArrowRight size={18} />}
             </button>
+
           </form>
 
           <div className="auth-switch">
-            {register
-              ? 'Already have an account?'
-              : 'New to JARVIS?'}
 
-            <button
-              disabled={pending}
-              onClick={() => {
-                setRegister(!register);
-                setError('');
-                setVisible(false);
-              }}
-            >
-              {register ? 'Sign in' : 'Create account'}
-            </button>
+            {namingOnly ? (
+              <button
+                type="button"
+                disabled={pending}
+                onClick={leaveAccount}
+              >
+                Sign out
+              </button>
+            ) : (
+              <>
+                {register
+                  ? 'Already have an account?'
+                  : 'New to JARVIS?'}
+
+                <button
+                  type="button"
+                  disabled={pending}
+                  onClick={() => {
+                    setRegister(!register);
+                    setError('');
+                    setVisible(false);
+                    setAssistantName('');
+                  }}
+                >
+                  {register
+                    ? 'Sign in'
+                    : 'Create account'}
+                </button>
+              </>
+            )}
+
           </div>
         </div>
       </section>

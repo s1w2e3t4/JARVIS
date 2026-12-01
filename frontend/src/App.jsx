@@ -13,15 +13,14 @@ import SettingsWorkspace from "./SettingsWorkspace";
 import AuthGate from "./AuthGate";
 import "./App.css";
 
-const API_URL = "http://127.0.0.1:8000";
-
 export default function App() {
   return (
     <AuthGate>
-      {({ email, logout }) => (
+      {({ email, assistantName, logout }) => (
         <JarvisAssistant
-          key={email}
+          key={`${email}:${assistantName}`}
           email={email}
+          assistantName={assistantName}
           logout={logout}
         />
       )}
@@ -29,7 +28,11 @@ export default function App() {
   );
 }
 
-function JarvisAssistant({ email, logout }) {
+function JarvisAssistant({
+  email,
+  assistantName,
+  logout
+}) {
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
@@ -40,6 +43,12 @@ function JarvisAssistant({ email, logout }) {
 
   const busy = useRef(false);
   const end = useRef(null);
+  const history = useRef([]);
+  const requestRef = useRef(null);
+
+  useEffect(() => {
+    return () => requestRef.current?.abort();
+  }, []);
 
   const send = useCallback(async (text) => {
     text = text.trim();
@@ -50,28 +59,56 @@ function JarvisAssistant({ email, logout }) {
     setLoading(true);
     setProblem("");
 
+    const controller = new AbortController();
+    requestRef.current = controller;
+
     setMessages(p => [
       ...p,
       { role: "user", content: text }
     ]);
 
     try {
-      const response = await fetch(`${API_URL}/chat`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({ message: text })
-      });
-
-      if (!response.ok) {
-        throw Error(`HTTP ${response.status}`);
-      }
+      const response = await fetch(
+        "/api/account/chat",
+        {
+          method: "POST",
+          credentials: "same-origin",
+          headers: {
+            "Content-Type": "application/json",
+            "X-Jarvis-Account": "1"
+          },
+          signal: controller.signal,
+          body: JSON.stringify({
+            message: text,
+            history: history.current.slice(-12)
+          })
+        }
+      );
 
       const data = await response.json();
 
+      if (!response.ok) {
+        throw new Error(
+          typeof data.detail === "string"
+            ? data.detail
+            : `HTTP ${response.status}`
+        );
+      }
+
       const reply =
         data.reply || "I could not generate a response.";
+
+      history.current = [
+        ...history.current,
+        {
+          role: "user",
+          content: text.slice(0, 4000)
+        },
+        {
+          role: "assistant",
+          content: reply.slice(0, 4000)
+        }
+      ].slice(-12);
 
       setMessages(p => [
         ...p,
@@ -81,21 +118,26 @@ function JarvisAssistant({ email, logout }) {
       return reply;
 
     } catch (e) {
-      setProblem(
-        `Backend unavailable: ${e.message}. Check that FastAPI is running.`
-      );
+      if (e.name !== "AbortError") {
+        setProblem(e.message);
+      }
 
       return null;
 
     } finally {
       busy.current = false;
+      requestRef.current = null;
       setLoading(false);
     }
   }, []);
 
   const {
     status, error, start, stop, speak
-  } = useJarvisVoice(send, muted);
+  } = useJarvisVoice(
+    send,
+    muted,
+    assistantName
+  );
 
   const mode =
     status === "speaking" ? "speaking" :
@@ -139,14 +181,24 @@ function JarvisAssistant({ email, logout }) {
     }
   }
 
+  function clearConversation() {
+    history.current = [];
+    setMessages([]);
+  }
+
   async function handleLogout() {
     setLoggingOut(true);
     setProblem("");
 
     try {
       stop();
+      requestRef.current?.abort();
       window.speechSynthesis?.cancel();
+
+      clearConversation();
+
       await logout();
+
     } catch {
       setProblem(
         "Unable to log out. Please try again."
@@ -160,8 +212,18 @@ function JarvisAssistant({ email, logout }) {
     <main className="jarvis-shell">
 
       <header className="jarvis-header">
-        <span className="wordmark">
-          J A R V I S
+
+        <span
+          className="wordmark"
+          style={{
+            maxWidth: "75%",
+            overflow: "hidden",
+            textOverflow: "ellipsis",
+            whiteSpace: "nowrap"
+          }}
+          title={assistantName}
+        >
+          {assistantName.toUpperCase().split("").join(" ")}
         </span>
 
         <button
@@ -173,15 +235,17 @@ function JarvisAssistant({ email, logout }) {
         >
           <Settings size={20} />
         </button>
+
       </header>
 
       <section className="core-stage">
+
         <button
           className="core-trigger"
           aria-label={
             status === "off"
-              ? "Activate hands-free voice"
-              : "JARVIS neural core"
+              ? `Activate ${assistantName}`
+              : `${assistantName} neural core`
           }
           onClick={() => {
             if (status === "off") start();
@@ -196,18 +260,22 @@ function JarvisAssistant({ email, logout }) {
 
         {(error || problem) && (
           <div className="context-help" role="alert">
+
             {problem || error}
 
             <button onClick={() => setPanel("help")}>
               Help
             </button>
+
           </div>
         )}
+
       </section>
 
       {(panel === "settings" || panel === "help") && (
         <SettingsWorkspace
           email={email}
+          assistantName={assistantName}
           status={status}
           muted={muted}
           loggingOut={loggingOut}
@@ -250,6 +318,7 @@ function JarvisAssistant({ email, logout }) {
             >
               <X size={19} />
             </button>
+
           </div>
 
           <div className="chat-history">
@@ -264,17 +333,21 @@ function JarvisAssistant({ email, logout }) {
                 key={i}
               >
                 <small>
-                  {m.role === "user" ? "You" : "JARVIS"}
+                  {m.role === "user"
+                    ? "You"
+                    : assistantName}
                 </small>
+
                 <p>{m.content}</p>
               </div>
             ))}
 
             {loading && (
-              <p>JARVIS is thinking...</p>
+              <p>{assistantName} is thinking...</p>
             )}
 
             <div ref={end} />
+
           </div>
 
           <form
@@ -285,7 +358,8 @@ function JarvisAssistant({ email, logout }) {
               aria-label="Message"
               value={input}
               onChange={e => setInput(e.target.value)}
-              placeholder="Message JARVIS"
+              maxLength={2000}
+              placeholder={`Message ${assistantName}`}
             />
 
             <button
@@ -299,12 +373,14 @@ function JarvisAssistant({ email, logout }) {
           <button
             className="clear-chat"
             disabled={loading}
-            onClick={() => setMessages([])}
+            onClick={clearConversation}
           >
-            Clear visible history
+            Clear conversation
           </button>
+
         </aside>
       )}
+
     </main>
   );
 }
