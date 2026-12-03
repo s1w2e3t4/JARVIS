@@ -1,4 +1,3 @@
-
 import {
   useState, useCallback, useRef, useEffect
 } from "react";
@@ -7,22 +6,42 @@ import {
   Settings, X, Send, ArrowLeft
 } from "lucide-react";
 
-import { useJarvisVoice } from "./useJarvisVoice";
+import PermissionGate, {
+  usePermissionVoice
+} from "./PermissionGate";
 import NeuralEnergyCore from "./NeuralEnergyCore";
 import SettingsWorkspace from "./SettingsWorkspace";
 import AuthGate from "./AuthGate";
 import "./App.css";
 
+
 export default function App() {
   return (
     <AuthGate>
       {({ email, assistantName, logout }) => (
-        <JarvisAssistant
+
+        <PermissionGate
           key={`${email}:${assistantName}`}
-          email={email}
           assistantName={assistantName}
           logout={logout}
-        />
+        >
+          {({
+            preferences,
+            onPermissionsSaved
+          }) => (
+            <JarvisAssistant
+              key={`${email}:${assistantName}`}
+              email={email}
+              assistantName={assistantName}
+              logout={logout}
+              preferences={preferences}
+              onPermissionsSaved={
+                onPermissionsSaved
+              }
+            />
+          )}
+        </PermissionGate>
+
       )}
     </AuthGate>
   );
@@ -31,7 +50,9 @@ export default function App() {
 function JarvisAssistant({
   email,
   assistantName,
-  logout
+  logout,
+  preferences,
+  onPermissionsSaved
 }) {
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState("");
@@ -133,11 +154,12 @@ function JarvisAssistant({
 
   const {
     status, error, start, stop, speak
-  } = useJarvisVoice(
-    send,
-    muted,
-    assistantName
-  );
+  } = usePermissionVoice(
+  send,
+  muted,
+  assistantName,
+  preferences
+);
 
   const mode =
     status === "speaking" ? "speaking" :
@@ -276,6 +298,8 @@ function JarvisAssistant({
         <SettingsWorkspace
           email={email}
           assistantName={assistantName}
+          onPermissionsSaved={onPermissionsSaved}
+          email={email}
           status={status}
           muted={muted}
           loggingOut={loggingOut}
