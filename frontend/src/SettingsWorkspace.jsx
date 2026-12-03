@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import {
   X, UserRound, AudioLines, Palette,
@@ -9,6 +8,7 @@ import {
 } from "lucide-react";
 
 import "./SettingsWorkspace.css";
+import PermissionPolicies from "./PermissionPolicies";
 
 const groups = [
   {
@@ -38,17 +38,6 @@ const groups = [
       ["About JARVIS", Info],
     ],
   },
-];
-
-const permissions = [
-  ["Read files", "Read authorized documents", "Allow"],
-  ["Modify files", "Create, edit or delete files", "Ask first"],
-  ["Access notes", "Retrieve personal notes", "Allow"],
-  ["Long-term memory", "Remember conversations and decisions", "Allow"],
-  ["Desktop automation", "Operate computer applications", "Ask first"],
-  ["Terminal access", "Execute terminal commands", "Ask first"],
-  ["Microphone", "Hands-free voice interaction", "Allow"],
-  ["Daily planning", "Manage schedules and tasks", "Ask first"],
 ];
 
 function SettingRow({ title, description, children }) {
@@ -89,6 +78,7 @@ function Pending({ children }) {
 
 export default function SettingsWorkspace({
   email,
+  assistantName = "Jarvis",
   status,
   muted,
   onToggleVoice,
@@ -97,22 +87,23 @@ export default function SettingsWorkspace({
   loggingOut,
   onClose,
   onOpenChat,
+  onPermissionsSaved,
   initialPage = "Account",
 }) {
   const [page, setPage] = useState(initialPage);
 
   const descriptions = {
     Account: "Manage your identity and account.",
-    "Voice & audio": "Control how JARVIS listens and responds.",
+    "Voice & audio": `Control how ${assistantName} listens and responds.`,
     Appearance: "Your personal intelligence interface.",
-    Conversation: "Continue your conversations with JARVIS.",
-    "Personal memory": "Manage what JARVIS will remember about you.",
+    Conversation: `Continue your conversations with ${assistantName}.`,
+    "Personal memory": `Manage what ${assistantName} will remember about you.`,
     "Files & notes": "Connect your personal knowledge.",
-    Permissions: "Review your approved authority policies.",
+    Permissions: "Choose and manage your own access preferences.",
     Automation: "Manage intelligent computer operations.",
     Activity: "Review actions and approvals.",
     "Privacy & security": "Control your personal information.",
-    Help: "Learn how to interact with JARVIS.",
+    Help: `Learn how to interact with ${assistantName}.`,
     "About JARVIS": "Beyond conversation. Into action.",
   };
 
@@ -124,7 +115,7 @@ export default function SettingsWorkspace({
       <section
         className="sw-workspace"
         role="dialog"
-        aria-label="JARVIS settings"
+        aria-label={`${assistantName} settings`}
         onClick={e => e.stopPropagation()}
       >
         <aside className="sw-sidebar">
@@ -135,7 +126,7 @@ export default function SettingsWorkspace({
             </div>
             <div>
               <strong>Settings</strong>
-              <small>JARVIS Intelligence</small>
+              <small>{assistantName} Intelligence</small>
             </div>
           </div>
 
@@ -181,7 +172,7 @@ export default function SettingsWorkspace({
           <header className="sw-header">
             <div>
               <div className="sw-eyebrow">
-                JARVIS / SETTINGS
+                {assistantName.toUpperCase()} / SETTINGS
               </div>
               <h1>{page}</h1>
               <p>{descriptions[page]}</p>
@@ -226,6 +217,13 @@ export default function SettingsWorkspace({
                   </SettingRow>
 
                   <SettingRow
+                    title="Assistant identity"
+                    description={`${assistantName} — locked after registration. Administrator-approved name changes are planned.`}
+                  >
+                    <Lock size={19} />
+                  </SettingRow>
+
+                  <SettingRow
                     title="Sign out"
                     description="End your current session."
                   >
@@ -251,7 +249,7 @@ export default function SettingsWorkspace({
                 <div className="sw-card">
                   <SettingRow
                     title="Hands-free voice"
-                    description="Activate microphone and voice recognition."
+                    description="Activate browser microphone and recognition. Account microphone policy integration is pending."
                   >
                     <Toggle
                       label="Hands-free voice"
@@ -262,7 +260,7 @@ export default function SettingsWorkspace({
 
                   <SettingRow
                     title="Voice output"
-                    description="Allow JARVIS to respond aloud."
+                    description={`Allow ${assistantName} to respond aloud.`}
                   >
                     <Toggle
                       label="Voice output"
@@ -273,10 +271,10 @@ export default function SettingsWorkspace({
 
                   <SettingRow
                     title="Wake word"
-                    description="Say this to activate JARVIS."
+                    description={`Say this to activate ${assistantName}.`}
                   >
                     <span className="sw-value">
-                      Hey JARVIS
+                      Hey {assistantName}
                     </span>
                   </SettingRow>
 
@@ -412,36 +410,7 @@ export default function SettingsWorkspace({
             )}
 
             {page === "Permissions" && (
-              <>
-                <Pending>
-                  These are your approved default policies.
-                  Backend enforcement is not yet implemented.
-                </Pending>
-
-                <div className="sw-section-label">
-                  AUTHORITY POLICIES
-                </div>
-
-                <div className="sw-card">
-                  {permissions.map(
-                    ([title, description, permission]) => (
-                      <SettingRow
-                        key={title}
-                        title={title}
-                        description={description}
-                      >
-                        <span className={
-                          permission === "Allow"
-                            ? "sw-allow"
-                            : "sw-ask"
-                        }>
-                          {permission}
-                        </span>
-                      </SettingRow>
-                    )
-                  )}
-                </div>
-              </>
+              <PermissionPolicies onSaved={onPermissionsSaved} />
             )}
 
             {page === "Automation" && (
@@ -456,8 +425,8 @@ export default function SettingsWorkspace({
                     title="Desktop operations"
                     description="Operate applications on your computer."
                   >
-                    <span className="sw-ask">
-                      Ask first
+                    <span className="sw-planned">
+                      Not connected
                     </span>
                   </SettingRow>
 
@@ -465,8 +434,8 @@ export default function SettingsWorkspace({
                     title="Terminal commands"
                     description="Execute approved commands."
                   >
-                    <span className="sw-ask">
-                      Ask first
+                    <span className="sw-planned">
+                      Not connected
                     </span>
                   </SettingRow>
 
@@ -503,7 +472,7 @@ export default function SettingsWorkspace({
 
                 <SettingRow
                   title="Individual data isolation"
-                  description="Separate each user's conversations and memory."
+                  description="Temporary web conversation context is separate; persistent memory isolation is planned."
                 >
                   <span className="sw-planned">
                     Planned
@@ -524,7 +493,7 @@ export default function SettingsWorkspace({
             {page === "Help" && (
               <div className="sw-card">
                 <SettingRow
-                  title="Activate JARVIS"
+                  title={`Activate ${assistantName}`}
                   description="Click the neural sphere and allow microphone access."
                 >
                   <Mic size={20} />
@@ -532,7 +501,7 @@ export default function SettingsWorkspace({
 
                 <SettingRow
                   title="Start a conversation"
-                  description='Say "Hey JARVIS" followed by your request.'
+                  description={`Say "Hey ${assistantName}" followed by your request.`}
                 >
                   <AudioLines size={20} />
                 </SettingRow>

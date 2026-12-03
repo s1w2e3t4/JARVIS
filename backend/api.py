@@ -1,3 +1,4 @@
+from backend.permissions import router as permissions_router
 from typing import Literal
 
 from fastapi import (
@@ -27,6 +28,8 @@ app = FastAPI(
 )
 
 app.include_router(accounts_router)
+app.include_router(accounts_router)
+app.include_router(permissions_router)
 
 
 app.add_middleware(
