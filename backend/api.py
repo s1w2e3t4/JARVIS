@@ -1,4 +1,5 @@
 from backend.permissions import router as permissions_router
+from backend.local_files import handle_local_file_command
 from typing import Literal
 
 from fastapi import (
@@ -27,7 +28,6 @@ app = FastAPI(
     version="0.3.0"
 )
 
-app.include_router(accounts_router)
 app.include_router(accounts_router)
 app.include_router(permissions_router)
 
@@ -129,6 +129,12 @@ def chat(
             "Message cannot be empty."
         )
 
+    # Route explicit local file requests before invoking the chat model.
+    local_reply = handle_local_file_command(message, request, connection, user)
+    if local_reply is not None:
+        result = local_reply if isinstance(local_reply, dict) else {"reply": local_reply}
+        return {"assistant": assistant_name, "local_file": True, **result}
+
     # The assistant name comes from the authenticated account,
     # not from a name supplied by the browser.
 
@@ -184,3 +190,4 @@ def chat(
             status_code=503,
             detail=describe_error(error)
         ) from error
+
