@@ -13,6 +13,8 @@ import NeuralEnergyCore from "./NeuralEnergyCore";
 import SettingsWorkspace from "./SettingsWorkspace";
 import AuthGate from "./AuthGate";
 import "./App.css";
+import FileResultsPanel from "./FileResultsPanel";
+import WrittenResponsePanel, { shouldShowWrittenResponse } from "./WrittenResponsePanel";
 
 
 export default function App() {
@@ -55,6 +57,8 @@ function JarvisAssistant({
   onPermissionsSaved
 }) {
   const [messages, setMessages] = useState([]);
+  const [fileResults, setFileResults] = useState(null);
+  const [writtenResponse, setWrittenResponse] = useState(null);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [muted, setMuted] = useState(false);
@@ -77,6 +81,8 @@ function JarvisAssistant({
     if (!text || busy.current) return null;
 
     busy.current = true;
+    setFileResults(null);
+    setWrittenResponse(null);
     setLoading(true);
     setProblem("");
 
@@ -119,7 +125,15 @@ function JarvisAssistant({
       const reply =
         data.reply || "I could not generate a response.";
 
-      history.current = [
+      const hasFileResults = Boolean(data.local_file && data.file_results);
+      const showWritten = !hasFileResults && (data.local_file || shouldShowWrittenResponse(text, reply));
+      if (hasFileResults) {
+        setFileResults(data.file_results);
+      } else if (showWritten) {
+        setWrittenResponse({ question: text, text: reply, localFile: Boolean(data.local_file) });
+      }
+
+      if (!data.local_file) history.current = [
         ...history.current,
         {
           role: "user",
@@ -136,7 +150,7 @@ function JarvisAssistant({
         { role: "assistant", content: reply }
       ]);
 
-      return reply;
+      return showWritten ? "I have put the response in your written response panel." : reply;
 
     } catch (e) {
       if (e.name !== "AbortError") {
@@ -204,6 +218,8 @@ function JarvisAssistant({
   }
 
   function clearConversation() {
+    setFileResults(null);
+    setWrittenResponse(null);
     history.current = [];
     setMessages([]);
   }
@@ -229,6 +245,25 @@ function JarvisAssistant({
       setLoggingOut(false);
     }
   }
+
+  useEffect(() => {
+    if (preferences?.policies?.read_files !== "allow") {
+      setFileResults(null);
+      setWrittenResponse(previous => previous?.localFile ? null : previous);
+    }
+  }, [preferences]);
+
+  useEffect(() => {
+    if (!fileResults && !writtenResponse) return;
+    const close = e => {
+      if (e.key === "Escape") {
+        setFileResults(null);
+        setWrittenResponse(null);
+      }
+    };
+    window.addEventListener("keydown", close);
+    return () => window.removeEventListener("keydown", close);
+  }, [fileResults, writtenResponse]);
 
   return (
     <main className="jarvis-shell">
@@ -299,7 +334,6 @@ function JarvisAssistant({
           email={email}
           assistantName={assistantName}
           onPermissionsSaved={onPermissionsSaved}
-          email={email}
           status={status}
           muted={muted}
           loggingOut={loggingOut}
@@ -316,6 +350,16 @@ function JarvisAssistant({
           onClose={() => setPanel("")}
           onOpenChat={() => setPanel("chat")}
         />
+      )}
+
+      {fileResults && preferences?.policies?.read_files === "allow" && panel !== "settings" && panel !== "help" && (
+        <FileResultsPanel results={fileResults} besideChat={panel === "chat"}
+          onClose={() => setFileResults(null)} />
+      )}
+
+      {writtenResponse && (!writtenResponse.localFile || preferences?.policies?.read_files === "allow") && panel !== "settings" && panel !== "help" && (
+        <WrittenResponsePanel response={writtenResponse} besideChat={panel === "chat"}
+          onClose={() => setWrittenResponse(null)} />
       )}
 
       {panel === "chat" && (
