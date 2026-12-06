@@ -9,6 +9,7 @@ import {
 
 import "./SettingsWorkspace.css";
 import PermissionPolicies from "./PermissionPolicies";
+import FolderAccessManager from "./FolderAccessManager";
 
 const groups = [
   {
@@ -88,6 +89,7 @@ export default function SettingsWorkspace({
   onClose,
   onOpenChat,
   onPermissionsSaved,
+  onFolderAccessChanged,
   initialPage = "Account",
 }) {
   const [page, setPage] = useState(initialPage);
@@ -383,29 +385,8 @@ export default function SettingsWorkspace({
 
             {page === "Files & notes" && (
               <>
-                <Pending>
-                  File and notes access requires backend integration.
-                  No new computer access has been granted.
-                </Pending>
-
-                <div className="sw-card">
-                  {[
-                    ["Authorized folders", "Choose accessible directories."],
-                    ["File intelligence", "Search and understand documents."],
-                    ["Personal notes", "Retrieve your personal knowledge."],
-                    ["File indexing", "Organize searchable information."],
-                  ].map(([title, description]) => (
-                    <SettingRow
-                      key={title}
-                      title={title}
-                      description={description}
-                    >
-                      <span className="sw-planned">
-                        Planned
-                      </span>
-                    </SettingRow>
-                  ))}
-                </div>
+                <FolderAccessManager onChanged={onFolderAccessChanged} />
+                <Pending>Personal notes and file indexing are planned. File operations remain read-only.</Pending>
               </>
             )}
 

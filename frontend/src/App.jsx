@@ -334,6 +334,11 @@ function JarvisAssistant({
           email={email}
           assistantName={assistantName}
           onPermissionsSaved={onPermissionsSaved}
+          onFolderAccessChanged={() => {
+            requestRef.current?.abort();
+            setFileResults(null);
+            setWrittenResponse(previous => previous?.localFile ? null : previous);
+          }}
           status={status}
           muted={muted}
           loggingOut={loggingOut}
