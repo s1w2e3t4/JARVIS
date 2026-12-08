@@ -13,6 +13,7 @@ import NeuralEnergyCore from "./NeuralEnergyCore";
 import SettingsWorkspace from "./SettingsWorkspace";
 import AuthGate from "./AuthGate";
 import "./App.css";
+import ActionApproval, { requestActionApproval } from "./ActionApproval";
 import FileResultsPanel from "./FileResultsPanel";
 import WrittenResponsePanel, { shouldShowWrittenResponse } from "./WrittenResponsePanel";
 
@@ -57,6 +58,7 @@ function JarvisAssistant({
   onPermissionsSaved
 }) {
   const [messages, setMessages] = useState([]);
+  const [approval, setApproval] = useState(null);
   const [fileResults, setFileResults] = useState(null);
   const [writtenResponse, setWrittenResponse] = useState(null);
   const [input, setInput] = useState("");
@@ -95,7 +97,7 @@ function JarvisAssistant({
     ]);
 
     try {
-      const response = await fetch(
+      let response = await fetch(
         "/api/account/chat",
         {
           method: "POST",
@@ -112,7 +114,20 @@ function JarvisAssistant({
         }
       );
 
-      const data = await response.json();
+      let data = await response.json();
+      if (response.ok && data.approval) {
+        const request = data.approval;
+        const decision = await requestActionApproval(request, controller.signal, setApproval);
+        if (decision === "cancel" || controller.signal.aborted) return null;
+        response = await fetch("/api/account/chat", {
+          method: "POST", credentials: "same-origin",
+          headers: { "Content-Type": "application/json", "X-Jarvis-Account": "1" },
+          signal: controller.signal,
+          body: JSON.stringify({ message: text, approval_id: request.id, approval_decision: decision })
+        });
+        data = await response.json();
+      }
+      if (controller.signal.aborted) return null;
 
       if (!response.ok) {
         throw new Error(
@@ -125,6 +140,10 @@ function JarvisAssistant({
       const reply =
         data.reply || "I could not generate a response.";
 
+      if (data.approval_denied) {
+        setMessages(p => [...p, { role: "assistant", content: reply }]);
+        return reply;
+      }
       const hasFileResults = Boolean(data.local_file && data.file_results);
       const showWritten = !hasFileResults && (data.local_file || shouldShowWrittenResponse(text, reply));
       if (hasFileResults) {
@@ -247,7 +266,8 @@ function JarvisAssistant({
   }
 
   useEffect(() => {
-    if (preferences?.policies?.read_files !== "allow") {
+    if (!["allow", "ask"].includes(preferences?.policies?.read_files)) {
+      requestRef.current?.abort();
       setFileResults(null);
       setWrittenResponse(previous => previous?.localFile ? null : previous);
     }
@@ -267,6 +287,7 @@ function JarvisAssistant({
 
   return (
     <main className="jarvis-shell">
+      {approval && <ActionApproval approval={approval} assistantName={assistantName} />}
 
       <header className="jarvis-header">
 
@@ -357,12 +378,12 @@ function JarvisAssistant({
         />
       )}
 
-      {fileResults && preferences?.policies?.read_files === "allow" && panel !== "settings" && panel !== "help" && (
+      {fileResults && ["allow", "ask"].includes(preferences?.policies?.read_files) && panel !== "settings" && panel !== "help" && (
         <FileResultsPanel results={fileResults} besideChat={panel === "chat"}
           onClose={() => setFileResults(null)} />
       )}
 
-      {writtenResponse && (!writtenResponse.localFile || preferences?.policies?.read_files === "allow") && panel !== "settings" && panel !== "help" && (
+      {writtenResponse && (!writtenResponse.localFile || ["allow", "ask"].includes(preferences?.policies?.read_files)) && panel !== "settings" && panel !== "help" && (
         <WrittenResponsePanel response={writtenResponse} besideChat={panel === "chat"}
           onClose={() => setWrittenResponse(null)} />
       )}
