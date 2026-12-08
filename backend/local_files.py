@@ -10,6 +10,7 @@ from urllib.parse import urlsplit
 
 from fastapi import HTTPException
 from backend.permissions import require_allowed
+from backend.action_approval import check_grant
 from backend.folder_access import owner_only, available_roots, validate_root, blocked_name
 import file_manager as fm
 import file_explainer as fe
@@ -52,9 +53,12 @@ def _ordinary_file(path):
         return False
 
 
-def _scope(request, connection, user):
+def _scope(request, connection, user, approved_paths=None):
     owner_only(request, user)
-    require_allowed(connection, user[0], 'read_files')
+    if approved_paths is None:
+        require_allowed(connection, user[0], 'read_files')
+    else:
+        check_grant(request, connection, user, approved_paths)
     roots, unavailable = available_roots(connection, user[0])
     if not roots:
         raise HTTPException(403, 'No available authorized folders. Open Settings > Files & notes and save your folders.')
@@ -219,13 +223,16 @@ def _limit(text):
     return text if len(text) <= MAX_REPLY else text[:MAX_REPLY] + '\n[Output shortened for this demo.]'
 
 
-def handle_local_file_command(message, request, connection, user):
+def handle_local_file_command(message, request, connection, user, approved_paths=None):
     command = parse_command(message)
     if command is None:
         return None
     action, query = command
-    roots, unavailable = _scope(request, connection, user)
+    roots, unavailable = _scope(request, connection, user, approved_paths)
     matches, limited = _search_all(roots, query, unavailable)
+    latest_roots, _ = _scope(request, connection, user, approved_paths)
+    if latest_roots != roots:
+        raise HTTPException(403, 'Folder access changed. Try again.')
     if action in {'find', 'search', 'list'} or not matches:
         return _search_response(query, matches, limited)
     if len(matches) != 1:
@@ -235,7 +242,7 @@ def handle_local_file_command(message, request, connection, user):
         response['reply'] = 'The search was incomplete. Use the full relative path shown in the file panel, starting with the authorized folder name.'
         return response
     root, path = matches[0]
-    current_roots, _ = _scope(request, connection, user)
+    current_roots, _ = _scope(request, connection, user, approved_paths)
     if root not in current_roots:
         raise HTTPException(403, 'Folder access has been revoked.')
     validate_root(root)
@@ -262,7 +269,7 @@ def handle_local_file_command(message, request, connection, user):
         return 'AI file summaries require a local Ollama server.'
     source = content[:4500]
     partial = result.truncated or len(content) > len(source)
-    current_roots, _ = _scope(request, connection, user)
+    current_roots, _ = _scope(request, connection, user, approved_paths)
     if root not in current_roots:
         raise HTTPException(403, 'Folder access has been revoked.')
     try:

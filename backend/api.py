@@ -1,5 +1,8 @@
 from backend.permissions import router as permissions_router
-from backend.local_files import handle_local_file_command
+from backend.local_files import handle_local_file_command, parse_command
+from backend.action_approval import issue, resolve
+from backend.permissions import read_preferences
+from backend.folder_access import owner_only
 from backend.folder_access import router as folders_router
 from typing import Literal
 
@@ -70,6 +73,9 @@ class HistoryMessage(BaseModel):
 
 
 class ChatRequest(BaseModel):
+    approval_id: str | None = Field(default=None, max_length=100)
+    approval_decision: Literal["allow", "deny"] | None = None
+
     message: str = Field(
         min_length=1,
         max_length=2000
@@ -132,7 +138,19 @@ def chat(
         )
 
     # Route explicit local file requests before invoking the chat model.
-    local_reply = handle_local_file_command(message, request, connection, user)
+    approved_paths = None
+    if payload.approval_id or payload.approval_decision:
+        if not payload.approval_id or not payload.approval_decision or not parse_command(message):
+            raise HTTPException(400, "Invalid approval request.")
+        approved_paths = resolve(request, connection, user, message, payload.approval_id, payload.approval_decision)
+        if payload.approval_decision == "deny":
+            return {"assistant": assistant_name, "local_file": True, "approval_denied": True, "reply": "File access denied. No file operation performed."}
+    elif parse_command(message):
+        owner_only(request, user)
+        policy = read_preferences(connection, user[0])["policies"]["read_files"]
+        if policy == "ask":
+            return {"assistant": assistant_name, "approval": issue(request, connection, user, message)}
+    local_reply = handle_local_file_command(message, request, connection, user, approved_paths=approved_paths)
     if local_reply is not None:
         result = local_reply if isinstance(local_reply, dict) else {"reply": local_reply}
         return {"assistant": assistant_name, "local_file": True, **result}
