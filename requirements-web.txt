@@ -1,0 +1,8 @@
+Pillow
+ollama
+pypdf
+python-docx
+argon2-cffi
+email-validator
+fastapi
+uvicorn

@@ -27,6 +27,14 @@ SEARCH_SECONDS = 5
 
 def parse_command(message):
     text = message.strip()
+    # Explicit file type avoids spelling extensions aloud.
+    spoken = re.fullmatch(r'(?:please\s+)?(read|explain|summari[sz]e)\s+(?:(?:a|the)\s+)?(text|markdown)\s+file\s+(?:named|called)\s+(.+)', text, re.I)
+    if spoken:
+        operation, kind, stem = spoken.groups()
+        stem = stem.strip().strip('"\'')
+        if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9 _-]{0,79}', stem):
+            raise HTTPException(400, 'Use a simple filename without an extension or path.')
+        text = operation + ' ' + stem + ('.txt' if kind.lower() == 'text' else '.md')
     match = re.fullmatch(r'(?:please\s+)?(find|search(?:\s+for)?|list|read|explain|summari[sz]e)\s+(.+)', text, re.I)
     if not match:
         return None

@@ -140,7 +140,7 @@ function JarvisAssistant({
       const reply =
         data.reply || "I could not generate a response.";
 
-      if (data.approval_denied) {
+      if (data.approval_denied || data.workspace_write || data.command_help) {
         setMessages(p => [...p, { role: "assistant", content: reply }]);
         return reply;
       }

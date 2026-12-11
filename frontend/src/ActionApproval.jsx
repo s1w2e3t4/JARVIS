@@ -33,8 +33,10 @@ export default function ActionApproval({ approval, assistantName }) {
     onCancel={event => { event.preventDefault(); approval.finish("deny"); }}>
     <div className="ja-eyebrow"><ShieldCheck size={17}/> SECURITY AUTHORIZATION</div>
     <h2 id="ja-title">Permission required</h2>
-    <p>{assistantName} is requesting read-only access to your authorized folders for this command.</p>
-    <div className="ja-command"><small>REQUESTED OPERATION</small><strong>{approval.command}</strong></div>
+    <p>{approval.kind === "write" ? `${assistantName} is requesting permission to write to your local workspace.` : `${assistantName} is requesting read-only access to your authorized folders for this command.`}</p>
+    <div className="ja-command"><small>REQUESTED OPERATION</small><strong>{approval.kind === "write" ? (approval.action === "create" ? "Create new file" : "Append text") : approval.command}</strong>
+      {approval.kind === "write" && <><small>DESTINATION</small><strong>{approval.target}</strong><small>TEXT TO WRITE</small><pre className="ja-write-preview">{approval.content}</pre><small>{approval.action === "create" ? "A new file with a final newline. Existing files are never overwritten." : "Adds a newline, the displayed text, and a final newline. Existing text is preserved."}</small></>}
+    </div>
     <p className="ja-hint">One operation only. Expires after 60 seconds. Your saved permission stays unchanged.</p>
     <div className="ja-actions">
       <button type="button" autoFocus onClick={() => approval.finish("deny")}>Deny</button>
