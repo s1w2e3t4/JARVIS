@@ -1,4 +1,5 @@
 from backend.permissions import router as permissions_router
+from backend.local_voice import router as local_voice_router
 from backend.local_files import handle_local_file_command, parse_command
 from backend.action_approval import issue, resolve
 from backend.write_workspace import handle_write
@@ -37,6 +38,7 @@ app = FastAPI(
 app.include_router(accounts_router)
 app.include_router(permissions_router)
 app.include_router(folders_router)
+app.include_router(local_voice_router)
 
 
 app.add_middleware(

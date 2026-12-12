@@ -1,0 +1,4 @@
+-r requirements-web.txt
+faster-whisper==1.2.1
+sounddevice==0.5.6
+numpy

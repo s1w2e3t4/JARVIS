@@ -11,6 +11,11 @@ def unhandled_file_request(message):
     text = re.sub(r"\s+", " ", message.strip().lower())
     if re.match(r"^(?:please\s+)?file\s+(?:named|called|name)\b", text):
         return "Please say whether to create or append to the file, using a .txt or .md filename. No file operation was performed."
+    # Past-tense or incomplete speech is ambiguous; never infer an executed action.
+    if re.match(r'^(?:please\s+)?(?:created|appended|saved)\b.*\b(?:file|document)\b', text):
+        return "No file operation was performed. Did you mean to create or append to a file? Please repeat the command using create or append to."
+    if re.match(r'^(?:please\s+)?(?:text\s+|markdown\s+)?file\b', text) and re.search(r'\b(?:containing|with\s+(?:the\s+)?(?:sentence|text|content))\b', text):
+        return "No file operation was performed. Please start with Create a text file named, or Append to the text file named."
     # Only intercept likely action requests, not general questions about files.
     prefix = r"^(?:(?:please|hey|friday)\s+)*(?:(?:can|could|would|will) you\s+)?"
     if re.search(prefix + r"(?:create|make|write|save|open|read|show|find|search|list|edit|modify|delete|remove|rename|move|copy|append|update|replace)\b", text):
