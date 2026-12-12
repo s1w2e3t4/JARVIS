@@ -15,7 +15,7 @@ import AuthGate from "./AuthGate";
 import "./App.css";
 import ActionApproval, { requestActionApproval } from "./ActionApproval";
 import FileResultsPanel from "./FileResultsPanel";
-import WrittenResponsePanel, { shouldShowWrittenResponse } from "./WrittenResponsePanel";
+import WrittenResponsePanel, { shouldShowWrittenResponse, isResponseReadback } from "./WrittenResponsePanel";
 
 
 export default function App() {
@@ -82,6 +82,21 @@ function JarvisAssistant({
 
     if (!text || busy.current) return null;
 
+    // A readback uses the displayed, verified response, not a new AI answer.
+    if (isResponseReadback(text)) {
+      let reply;
+      if (!writtenResponse) {
+        reply = "There is no written response open to read aloud. Ask your question again, adding in short or verbally.";
+      } else if (writtenResponse.localFile && !["allow", "ask"].includes(preferences?.policies?.read_files)) {
+        reply = "File access is not permitted.";
+      } else {
+        reply = writtenResponse.text;
+        setWrittenResponse(null);
+      }
+      setMessages(p => [...p, { role: "user", content: text }, { role: "assistant", content: reply }]);
+      return reply;
+    }
+
     busy.current = true;
     setFileResults(null);
     setWrittenResponse(null);
@@ -130,11 +145,12 @@ function JarvisAssistant({
       if (controller.signal.aborted) return null;
 
       if (!response.ok) {
-        throw new Error(
-          typeof data.detail === "string"
-            ? data.detail
-            : `HTTP ${response.status}`
-        );
+        const detail = response.status < 500 && typeof data.detail === "string"
+          ? data.detail : `The server could not confirm the request (HTTP ${response.status}).`;
+        const reply = `${detail} Check the actual file before retrying a write.`;
+        setProblem(detail);
+        setMessages(p => [...p, { role: "assistant", content: reply }]);
+        return reply;
       }
 
       const reply =
@@ -174,6 +190,9 @@ function JarvisAssistant({
     } catch (e) {
       if (e.name !== "AbortError") {
         setProblem(e.message);
+        const reply = "I could not confirm the result. Check the actual file before retrying a write.";
+        setMessages(p => [...p, { role: "assistant", content: reply }]);
+        return reply;
       }
 
       return null;
@@ -183,7 +202,7 @@ function JarvisAssistant({
       requestRef.current = null;
       setLoading(false);
     }
-  }, []);
+  }, [writtenResponse, preferences]);
 
   const {
     status, error, start, stop, speak

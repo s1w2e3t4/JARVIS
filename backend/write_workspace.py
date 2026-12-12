@@ -22,9 +22,9 @@ def parse_write(message):
     # Voice-friendly typed-file commands: the explicit type determines extension.
     spoken = re.fullmatch(
         r'(?:please\s+)?(create|append\s+to)\s+(?:(?:a|the)\s+)?'
-        r'(text|markdown)\s+file\s+(?:named|called)\s+(.+?)\s+'
+        r'(text|markdown)\s+file\s+(?:named|called|name)\s*,?\s+(.+?)\s+'
         r'(?:containing|with\s+(?:the\s+)?(?:text|sentence|content))'
-        r'(?:\s*:\s*|\s+)(.+)', message, re.I | re.S)
+        r'(?:\s*[:,]\s*|\s+)(.+)', message, re.I | re.S)
     if spoken:
         operation, kind, stem, body = spoken.groups()
         stem = stem.strip()
@@ -38,6 +38,21 @@ def parse_write(message):
         message = f'{operation} file {stem}{extension} with text {body}'
     elif re.match(r'^(?:please\s+)?(?:create|append\s+to)\s+(?:(?:a|the)\s+)?(?:text|markdown)\s+file\b', message, re.I):
         raise HTTPException(400, 'Say: Create a text file named sample containing Hello, or Append to the text file named sample with the sentence Hello.')
+    # Explicit generic create: a missing extension means a text file.
+    # Never guess the extension of an existing file for append.
+    generic = re.fullmatch(
+        r'(?:please\s+)?create\s+(?:a\s+)?file\s+(?:(?:named|called|name)\s*,?\s+)?'
+        r'(.+?)\s+(?:containing|with\s+(?:the\s+)?(?:text|sentence|content))'
+        r'(?:\s*[:,]\s*|\s+)(.+)', message, re.I | re.S)
+    if generic:
+        name, body = generic.groups()
+        name = name.strip()
+        if len(name) >= 2 and name[0] == name[-1] and name[0] in ('"', "'"):
+            name = name[1:-1]
+        name = re.sub(r'\s+dot\s+(txt|md)$', r'.\1', name, flags=re.I)
+        if re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9 _-]{0,79}', name):
+            name += '.txt'
+        message = f'create file {name} with text {body}'
     # Recognize explicit creation/append requests, not general writing requests.
     prefix = r'^(?:please\s+)?'
     explicit = re.match(prefix + r'(?:create\s+(?:a\s+)?file|append\s+to\s+(?:the\s+)?file)\b', message, re.I)

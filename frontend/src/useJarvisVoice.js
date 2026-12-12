@@ -1,3 +1,4 @@
+import LocalWhisperRecognition from "./LocalWhisperRecognition";
 
 import {
   useCallback,
@@ -179,8 +180,9 @@ export function useJarvisVoice(
   useEffect(() => {
 
     const SpeechRecognition =
-      window.SpeechRecognition ||
-      window.webkitSpeechRecognition;
+      import.meta.env.VITE_JARVIS_LOCAL_VOICE === "1"
+        ? LocalWhisperRecognition
+        : (window.SpeechRecognition || window.webkitSpeechRecognition);
 
     if (!SpeechRecognition) {
       setError(
@@ -403,7 +405,7 @@ if (!command) {
         updateStatus("off");
 
         setError(
-          `Speech recognition: ${event.error}. ` +
+          event.message || `Speech recognition: ${event.error}. ` +
           "Check microphone, browser permissions " +
           "and internet, then activate again."
         );
