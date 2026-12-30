@@ -15,6 +15,8 @@ import os
 # Ollama model used for open-ended questions.
 # Must already be pulled:  ollama pull gemma3:1b
 MODEL = "gemma3:1b"
+# Keep Ollama's model loaded between requests to reduce cold-start delays.
+MODEL_KEEP_ALIVE = "15m"
 
 # Context window requested from Ollama. Ollama's default window is small and
 # silently drops the START of a long prompt, which is what made file

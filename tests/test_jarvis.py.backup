@@ -1,0 +1,112 @@
+# =====================================================================
+# BRAIN
+# =====================================================================
+
+class TestBrain(unittest.TestCase):
+
+    def setUp(self):
+        brain.reset_conversation()
+        self.calls = []
+
+        def fake_chat(model, messages, options=None, **kwargs):
+            self.calls.append((model, messages, options))
+            return {"message": {"content": "answer"}}
+
+        self.patch = mock.patch.object(
+            brain.ollama,
+            "chat",
+            fake_chat
+        )
+        self.patch.start()
+
+    def tearDown(self):
+        self.patch.stop()
+        brain.reset_conversation()
+
+    def test_model_and_context_come_from_config(self):
+        brain.ask_ai("hi")
+        model, messages, options = self.calls[0]
+        self.assertEqual(model, config.MODEL)
+        self.assertEqual(options["num_ctx"], config.NUM_CTX)
+        self.assertEqual(messages[0]["role"], "system")
+
+    def test_history_kept_and_reset(self):
+        brain.ask_ai("one")
+        brain.ask_ai("two")
+        self.assertEqual(brain.get_conversation_length(), 4)
+        self.assertEqual(len(self.calls[1][1]), 4)
+        brain.reset_conversation()
+        self.assertEqual(brain.get_conversation_length(), 0)
+
+    def test_history_is_bounded_and_starts_with_user(self):
+        for i in range(40):
+            brain.ask_ai(f"q{i}")
+        self.assertLessEqual(
+            brain.get_conversation_length(),
+            config.MAX_HISTORY_MESSAGES
+        )
+        self.assertEqual(
+            brain.conversation_history[0]["role"],
+            "user"
+        )
+
+    def test_failure_removes_question_and_gives_friendly_message(self):
+        def boom(*a, **k):
+            raise ConnectionError("refused")
+
+        with mock.patch.object(
+            brain.ollama, "chat", boom
+        ), mock.patch("builtins.print"):
+            answer = brain.ask_ai("hello")
+
+        self.assertIn("Is Ollama running", answer)
+        self.assertEqual(brain.get_conversation_length(), 0)
+
+    def test_missing_model_message(self):
+        class NotFound(Exception):
+            status_code = 404
+
+        with mock.patch.object(
+            brain.ollama, "chat",
+            side_effect=NotFound("x")
+        ), mock.patch("builtins.print"):
+            answer = brain.ask_ai("hello")
+
+        self.assertIn("ollama pull", answer)
+
+    def test_file_question_does_not_store_big_prompt(self):
+        big = "SOURCE " * 3000
+        answer = brain.ask_about_text(
+            big,
+            history_note="Explain x.py"
+        )
+
+        self.assertEqual(answer, "answer")
+        self.assertEqual(
+            brain.conversation_history[0]["content"],
+            "Explain x.py"
+        )
+        self.assertEqual(
+            self.calls[0][2]["temperature"],
+            config.FILE_ANSWER_TEMPERATURE
+        )
+        self.assertNotIn(
+            big,
+            [m["content"] for m in brain.conversation_history]
+        )
+
+    def test_file_question_failure_returns_none(self):
+        with mock.patch.object(
+            brain.ollama, "chat",
+            side_effect=ConnectionError("x")
+        ), mock.patch("builtins.print"):
+            self.assertIsNone(
+                brain.ask_about_text("question")
+            )
+
+        self.assertEqual(brain.get_conversation_length(), 0)
+
+
+# =====================================================================
+# 13 + 15. ERROR HANDLING AND REGRESSION OF EXISTING FEATURES
+# =====================================================================
