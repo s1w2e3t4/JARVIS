@@ -104,7 +104,7 @@ def get_last_error():
 
 
 def _chat(messages, temperature=None) -> str:
-    """Call Ollama. Raises on failure."""
+    """Call Ollama while retaining the model for faster subsequent requests."""
 
     options = {"num_ctx": int(config.NUM_CTX)}
 
@@ -115,6 +115,7 @@ def _chat(messages, temperature=None) -> str:
         model=config.MODEL,
         messages=messages,
         options=options,
+        keep_alive=config.MODEL_KEEP_ALIVE,
     )
 
     return str(response["message"]["content"]).strip()

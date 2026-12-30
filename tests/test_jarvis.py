@@ -1236,7 +1236,7 @@ class TestBrain(unittest.TestCase):
         brain.reset_conversation()
         self.calls = []
 
-        def fake_chat(model, messages, options=None):
+        def fake_chat(model, messages, options=None, **kwargs):
             self.calls.append((model, messages, options))
             return {"message": {"content": "answer"}}
 
@@ -1452,3 +1452,4 @@ class TestSystemFeatures(FakeHomeTestCase):
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
+
